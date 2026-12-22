@@ -415,6 +415,19 @@ const MsSession = (() => {
         return res;
     };
 
+    // הגיעו בלחיצה מהאזור האישי של SMT (smti.uk/my): מחליפים אישור חתום בחיבור רגיל. לא הצליח? נשארים במסך הכניסה הרגיל
+    async function smtEnter(project, exchange) {
+      if (location.hash !== '#smt') return;
+      history.replaceState(null, '', location.pathname + location.search);
+      try {
+        const r = await fetch('/my/api/pass', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: project }), signal: AbortSignal.timeout(8000) });
+        const { pass } = await r.json();
+        if (pass) await exchange(pass);
+      } catch (e) { /* מסך הכניסה הרגיל */ }
+    }
+    const enterFromSmt = () => smtEnter('marie-mikra', async (credential) => saveSession((await call('POST', 'auth/google', { credential })).user));
+    const startLogin = () => (location.hash === '#smt' ? enterFromSmt().then(setupLogin) : setupLogin());
+
     // ===== מספר גרסה בקטן בתחתית (לא מפריע: שקוף ולא לוכד לחיצות) =====
     async function showVersion() {
         try {
@@ -428,8 +441,8 @@ const MsSession = (() => {
         } catch (e) { /* ignore */ }
     }
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { setupLogin(); showVersion(); });
-    else { setupLogin(); showVersion(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { startLogin(); showVersion(); });
+    else { startLogin(); showVersion(); }
 
     return {
         ready: () => readyPromise,
